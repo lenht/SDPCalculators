@@ -31,7 +31,8 @@
      "conflicting"     – averages of conflicting values from the same experiments
                           that also conflict with other values in the list
      "largescale"      – intermediate range (Poynting method)
-     "homogenized"     – averages of mixed/heterogeneous compositions (Pontikis 1972,
+     "homogenized"     – "Averages of missing values": averages of mixed/heterogeneous
+                          compositions (Pontikis 1972,
                           and the two 19th-century multi-material trials Reich 1838 & Bailey 1843)
      "lowacc"          – low precision (historic)
      "modernlow"       – modern low precision measurements
@@ -60,7 +61,7 @@ const TYPE_LABELS = {
   conflictingPub:  "Conflicting only with other values from the same publication",
   conflicting:     "Averages of conflicting values from the same experiments that also conflict with other values in the list",
   largescale:      "Intermediate range (Poynting method)",
-  homogenized:     "Average of homogenized values",
+  homogenized:     "Averages of missing values",
   lowacc:          "Low precision",
   modernlow:       "Modern low precision measurements",
   outofrange:      "Small standard deviations but beyond the inclusion range",
@@ -174,7 +175,7 @@ const FILTERS = [
   { key: "largescale",  label: "Large-scale / intermediate-range",  fn: m => m.type === "largescale" },
   { key: "lowacc",      label: "Low precision (historic & modern)", fn: m => m.type === "lowacc" || m.type === "modernlow" },
   { key: "freefall",    label: "Freefall / interferometer",         fn: m => m.type === "freefall" },
-  { key: "homogenized", label: "Homogenized / mixed-composition",   fn: m => m.type === "homogenized" },
+  { key: "homogenized", label: "Averages of missing values",           fn: m => m.type === "homogenized" },
   { key: "speculative", label: "Speculative test mass",             fn: m => m.type === "speculative" },
   { key: "lowestval",   label: "Lowest value selected",             fn: m => m.type === "lowestval" },
   { key: "conflicting", label: "Conflicting value averages",          fn: m => m.type === "conflicting" },
@@ -189,7 +190,8 @@ const FILTERS = [
 // averages of conflicting values — "conflicting" — are off by default.)
 const DEFAULT_EXCLUDED_TYPES = new Set(["conflicting","largescale","homogenized","lowacc","modernlow","outofrange"]);
 let activeIds;   // initialized once META_DATA loads — see BOOT at bottom
-let activeFilters = new Set(["outofrange"]);
+// Default filters: SD ≥ 0.01 and "Outside 6.660 – 6.676" (as in the paper's default selection).
+let activeFilters = new Set(["bigsd", "outofrange"]);
 let openDetails   = new Set();
 
 function isFilteredOut(m) {
@@ -252,10 +254,10 @@ function getActiveData() {
    which is exactly the formula above because C+D+T1+Txy = P-T2
    algebraically. The dashboard's "Concordant" count is this C + Txy.
    This keeps the denominator large enough that perfect agreement can
-   never push tau_b+ above 1. Only two pairs in the default selection
-   are affected: De Boer (1987) & Lamporesi (2008), and Goldblum
-   (1987) & Ritter (1990). (The paper's 19-row selection contains
-   only the first pair.)
+   never push tau_b+ above 1. In the default selection (SD ≥ 0.01
+   filter on) only one pair is affected: De Boer (1987) & Lamporesi
+   (2008). With the SD filter off, a second pair appears: Goldblum
+   (1987) & Ritter (1990).
 
    Method (from Sky Darmos):
    ─────────────────────────
@@ -289,9 +291,9 @@ function getActiveData() {
 
 function kendallTauB(data) {
   const n = data.length;
-  if (n < 2) return { tau: null, z: null, p: null, n, C: 0, D: 0, T1: 0, T2: 0 };
+  if (n < 2) return { tau: null, z: null, p: null, n, C: 0, D: 0, T1: 0, T2: 0, Txy: 0, tauStd: null, zStd: null, pStd: null };
 
-  let C = 0, D = 0, T1 = 0, T2 = 0;
+  let C = 0, D = 0, T1 = 0, T2 = 0, Txy = 0;
 
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
@@ -305,8 +307,9 @@ function kendallTauB(data) {
         // Joint tie (tau-b+, not standard tau-b): counted as concordant
         // (C++ only). Deliberate departure from standard tau-b (which
         // drops joint ties entirely) — see header note above. Applies
-        // to exactly two pairs in the default selection: De Boer (1987)
-        // & Lamporesi (2008) and Goldblum (1987)/Ritter (1990).
+        // to one pair in the default selection: De Boer (1987) &
+        // Lamporesi (2008); with the SD filter off, also Goldblum (1987)
+        // & Ritter (1990).
         //
         // NOTE: added to C only — NOT to T1 or T2. Per the exact
         // formula tau = (C-D+Txy) / sqrt((C+D+Tx+Txy)*(C+D+Ty+Txy)),
@@ -319,6 +322,7 @@ function kendallTauB(data) {
         // perfect-agreement case should give — with the correct
         // formula, all-joint-tie data gives tau = 1 exactly, never more.
         C++;
+        Txy++;   // counted separately only for the standard tau-b comparison below
       } else if (tieP) {
         // Tied on predicted only
         T1++;
@@ -400,7 +404,29 @@ function kendallTauB(data) {
   // p-values keep full precision.
   const p = normalUpperTail(z);
 
-  return { tau, z, p, n, C, D, T1, T2, S, adjustedTau };
+  // ── Standard tau-b, shown beside tau_b+ for comparison ────────────
+  // Standard tau-b drops joint ties entirely:
+  //   tau_b = (C0 - D) / sqrt((C0 + D + T1)(C0 + D + T2)),  C0 = C - Txy
+  // (C0+D+T1 = P-T2-Txy and C0+D+T2 = P-T1-Txy). The p-value uses the
+  // SAME "next higher tau-a" procedure as above, so the two are directly
+  // comparable; the only difference is that the joint-tied pairs are now
+  // ambiguous as well (they could have gone either way), so the shift k
+  // runs over -T', -T'+2, ..., T' with T' = T1 + T2 + Txy.
+  const Sstd     = (C - Txy) - D;
+  const denomStd = Math.sqrt((P - T2 - Txy) * (P - T1 - Txy));
+  const tauStd   = denomStd === 0 ? 0 : Sstd / denomStd;
+  const Tstd     = T1 + T2 + Txy;
+  let adjustedTauStd = tauStd;
+  if (Tstd > 0) {
+    for (let net = -Tstd; net <= Tstd; net += 2) {
+      const cand = (Sstd + net) / P;
+      if (cand > tauStd) { adjustedTauStd = cand; break; }
+    }
+  }
+  const zStd = sigma === 0 ? 0 : adjustedTauStd / sigma;
+  const pStd = normalUpperTail(zStd);
+
+  return { tau, z, p, n, C, D, T1, T2, Txy, S, adjustedTau, tauStd, adjustedTauStd, zStd, pStd };
 }
 
 /* ══════════════════════════════════════════════
@@ -618,6 +644,34 @@ function updateStats() {
     }
   }
 
+  // Standard tau-b (joint ties dropped) with its own z / p / odds, for comparison.
+  const elStd = document.getElementById("s-tau-std");
+  if (elStd) {
+    if (s.tauStd !== null) {
+      const tauPart = (s.adjustedTauStd !== s.tauStd)
+        ? `τ-b: ${s.tauStd.toFixed(5)} / τ-a: ${s.adjustedTauStd.toFixed(5)}`
+        : `τ-b: ${s.tauStd.toFixed(5)}`;
+      elStd.textContent = `${tauPart}  ·  z ${s.zStd.toFixed(4)}  ·  p ${formatP(s.pStd)}  ·  odds ${formatOdds(s.pStd)}`;
+    } else {
+      elStd.textContent = "—";
+    }
+  }
+
+  // Average agreement of the current selection: mean over measurements of
+  // min/max × 100 between observed and predicted (SPD) or observed and
+  // 6.6743 (GR).
+  const elAvgS = document.getElementById("s-avg-spd");
+  const elAvgG = document.getElementById("s-avg-gr");
+  if (elAvgS && elAvgG) {
+    if (data.length > 0) {
+      const mean = f => data.reduce((a, m) => a + f(m), 0) / data.length;
+      elAvgS.textContent = formatAccuracy(mean(m => agreementPercent(m.pr, m.ob))) + " %";
+      elAvgG.textContent = formatAccuracy(mean(m => agreementPercent(GR_VALUE, m.ob))) + " %";
+    } else {
+      elAvgS.textContent = elAvgG.textContent = "—";
+    }
+  }
+
   // Letter sequence: each experiment gets a unique letter A, B, C, …
   // assigned in order of predicted value (ties in prediction get consecutive
   // letters since they are different experiments).
@@ -694,18 +748,81 @@ function updateStats() {
    instead of stretching into a very wide, flat strip. Everything below
    simply draws into whatever size the canvas ends up with.             */
 
+// Two views of the same data (the user switches with the buttons above the chart):
+//   "gap"      – predicted value as a ring, observed value as a dot, a thin
+//                line for the gap between them and a soft band for the SD
+//   "residual" – observed − predicted; the horizontal line is the prediction,
+//                the dot's height is the gap and the whisker is the SD
+let chartMode = "gap";
+
+// Error bars / bands are for observed values only. A prediction's own
+// uncertainty (±0.000228) is about the size of its marker and is not drawn.
+const CHART_NOTES = {
+  gap:      "G in 10⁻¹¹ m³ kg⁻¹ s⁻². Ordered by predicted value. The band is the standard deviation of the observed value; the line is the gap between observed and predicted. Predictions have no error bars: their uncertainty (±0.000228) is about the size of the ring. Bands longer than the chart are cut at its edge.",
+  residual: "Observed minus predicted, in 10⁻¹¹ m³ kg⁻¹ s⁻². Ordered by predicted value. The horizontal line is the prediction; the whisker is the standard deviation of the observed value. Predictions have no error bars: their uncertainty (±0.000228) is about the width of the line. Whiskers longer than the chart are cut at its edge."
+};
+
+const CHART_KEYS = {
+  gap: [
+    ['<span class="key-ring"></span>', "Predicted"],
+    ['<span class="key-dot"></span>', "Observed"],
+    ['<span class="key-line"></span>', "Gap"],
+    ['<span class="key-band"></span>', "±SD"]
+  ],
+  residual: [
+    ['<span class="key-zero"></span>', "Prediction"],
+    ['<span class="key-dot"></span>', "Observed − predicted"],
+    ['<span class="key-whisker"></span>', "±SD"]
+  ]
+};
+
+function updateChartKey() {
+  const key  = document.getElementById("chart-legend");
+  const note = document.getElementById("chart-note");
+  if (key)  key.innerHTML = CHART_KEYS[chartMode].map(([sw, t]) => `<span class="chart-key-item">${sw}${t}</span>`).join("");
+  if (note) note.textContent = CHART_NOTES[chartMode];
+  [["gap", "mode-gap"], ["residual", "mode-res"]].forEach(([mode, id]) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.classList.toggle("active", chartMode === mode);
+    b.setAttribute("aria-pressed", String(chartMode === mode));
+  });
+}
+
+function buildChartModes() {
+  [["gap", "mode-gap"], ["residual", "mode-res"]].forEach(([mode, id]) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.addEventListener("click", () => {
+      chartMode = mode;
+      updateChartKey();
+      drawChart(getActiveData());
+    });
+  });
+  updateChartKey();
+}
+
+// A tick step that gives at most about ten labelled lines.
+function niceStep(range) {
+  return [0.0005, 0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].find(q => range / q <= 10) || 1;
+}
+
 function drawChart(data) {
   const canvas = document.getElementById("meta-canvas");
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  // ── Chart always renders on a fixed dark background (#1a2535)
-  // so ink colors are always the light-on-dark variants.
-  const C_TICK_TEXT = "#c5d2e3";
-  const C_GRID      = "rgba(197,210,227,0.14)";
-  const C_AXIS      = "#6a7b92";
-  const C_LABEL     = "#c5d2e3";
+  // ── Chart always renders on a fixed white background (as in the paper),
+  // so ink colors are always the dark-on-white variants.
+  const C_BG        = "#ffffff";
+  const C_TICK_TEXT = "#44525f";
+  const C_GRID      = "#e3e7ec";
+  const C_AXIS      = "#7c8b94";
+  const C_LABEL     = "#2c3a4a";
+  const C_PRED      = "#2F6F8F";   // predicted: blue
+  const C_OBS       = "#B4561B";   // observed: orange
+  const C_WHISKER   = "#7A3510";   // SD whisker (residual view)
 
   // ── Canvas sizing — always use actual CSS pixel size × dpr for crispness
   const dpr = Math.round(window.devicePixelRatio || 1);
@@ -726,39 +843,62 @@ function drawChart(data) {
     return;
   }
 
-  const sorted = [...data].sort((a, b) => a.pr - b.pr);
-  const vals   = sorted.flatMap(d => [d.pr, d.ob]);
-  const minV   = Math.min(...vals) - 0.0008;
-  const maxV   = Math.max(...vals) + 0.0008;
+  const residual = chartMode === "residual";
+  const sorted = [...data].sort((a, b) => a.pr - b.pr || a.ob - b.ob);
+
+  // Vertical range. Short SDs (< 0.01) widen the axis so their bars fit;
+  // longer ones are cut at the plot edge so one very imprecise value cannot
+  // flatten the chart.
+  let minV, maxV;
+  if (!residual) {
+    const vals = sorted.flatMap(d => [d.pr, d.ob, ...(d.sd < 0.01 ? [d.ob - d.sd, d.ob + d.sd] : [])]);
+    minV = Math.min(...vals) - 0.0006;
+    maxV = Math.max(...vals) + 0.0006;
+  } else {
+    const res = sorted.flatMap(d => {
+      const r = d.ob - d.pr;
+      return [r, ...(d.sd < 0.01 ? [r - d.sd, r + d.sd] : [])];
+    });
+    const m = Math.max(...res.map(Math.abs)) * 1.1 || 0.001;
+    minV = -m; maxV = m;
+  }
+
+  const fmtTick = t => residual
+    ? (t > 1e-12 ? "+" : t < -1e-12 ? "−" : "") + Math.abs(t).toFixed(4)
+    : t.toFixed(4);
 
   // Bottom margin is sized to the longest rotated material label, so
   // long pairs (e.g. Dy₆Fe₂₃–Dy₆Fe₂₃) are never clipped no matter how
   // short or tall the canvas is.
   const LABEL_ANGLE = Math.PI * 55 / 180;
-  const LABEL_PX    = 11;   // x-axis material-pair labels (was 8)
-  const TICK_PX     = 11;   // y-axis value labels (was 9)
-  const LINE_W      = 3.5;  // predicted / observed lines (was 2.5)
-  const DOT_R       = 5;    // data-point dots (was 4)
+  const LABEL_PX    = 11;   // x-axis material-pair labels
+  const TICK_PX     = 11;   // y-axis value labels
+  const RING_R      = 5;    // predicted ring radius
+  const DOT_R       = 3.8;  // observed dot radius
+  const BAND_W      = 8;    // SD band width
+  const CAP         = 4;    // whisker cap half-width
   ctx.font = `${LABEL_PX}px Arial`;
   const maxLabelW = Math.max(...sorted.map(d => ctx.measureText(d.pair).width));
   const labelDrop = Math.ceil(maxLabelW * Math.sin(LABEL_ANGLE) + LABEL_PX * Math.cos(LABEL_ANGLE));
 
-  // Left margin must fit the widest y tick label ("6.6700") plus its gap.
+  // Left margin must fit the widest y tick label ("+0.0050") plus its gap.
   ctx.font = `${TICK_PX}px monospace`;
-  const tickW = Math.ceil(ctx.measureText("6.6700").width);
+  const tickW = Math.ceil(ctx.measureText("+0.0050").width);
   const PL = Math.max(62, tickW + 18), PR = 18, PT = 18;
   const PB = Math.max(62, labelDrop + 18);
   const pw = W - PL - PR;
   const ph = H - PT - PB;
 
-  const xOf = i => PL + (sorted.length < 2 ? pw / 2 : (i / (sorted.length - 1)) * pw);
+  // Keep the first and last points off the axis and the right edge, so no marker is cut.
+  const XPAD = 14;
+  const xOf = i => PL + XPAD + (sorted.length < 2 ? (pw - 2 * XPAD) / 2 : (i / (sorted.length - 1)) * (pw - 2 * XPAD));
   const yOf = v => PT + ph - ((v - minV) / (maxV - minV)) * ph;
 
   // y-axis grid lines and tick labels
-  const range = maxV - minV;
-  const step  = range < 0.003 ? 0.0005 : range < 0.008 ? 0.001 : 0.002;
-  const first = Math.ceil(minV / step) * step;
-  for (let t = first; t <= maxV + 1e-9; t += step) {
+  const step = niceStep(maxV - minV);
+  const k0 = Math.ceil(minV / step - 1e-9), k1 = Math.floor(maxV / step + 1e-9);
+  for (let k = k0; k <= k1; k++) {
+    const t = k * step;
     const y = Math.round(yOf(t)) + 0.5;   // half-pixel for crisp lines
     ctx.strokeStyle = C_GRID;
     ctx.lineWidth   = 1;
@@ -767,7 +907,7 @@ function drawChart(data) {
     ctx.font         = `${TICK_PX}px monospace`;
     ctx.textAlign    = "right";
     ctx.textBaseline = "middle";
-    ctx.fillText(t.toFixed(4), PL - 5, y);
+    ctx.fillText(fmtTick(t), PL - 5, y);
   }
 
   // axes
@@ -789,27 +929,59 @@ function drawChart(data) {
     ctx.restore();
   });
 
-  // draw a line + dots
-  function drawLine(color, key) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth   = LINE_W;
-    ctx.lineJoin    = "round";
-    ctx.beginPath();
-    sorted.forEach((d, i) => {
-      const x = xOf(i), y = yOf(d[key]);
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-    sorted.forEach((d, i) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(xOf(i), yOf(d[key]), DOT_R, 0, 2 * Math.PI);
-      ctx.fill();
-    });
-  }
+  const disc = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); };
 
-  drawLine("#3b9ae1", "pr");   // predicted: vivid blue
-  drawLine("#f5791f", "ob");   // observed: vivid orange
+  // Everything below is clipped to the plot area, so long bands and whiskers
+  // are cut at its edge.
+  ctx.save();
+  ctx.beginPath(); ctx.rect(PL, PT, pw, ph); ctx.clip();
+
+  if (!residual) {
+    // 1. SD band behind the dot
+    ctx.fillStyle = "rgba(180,86,27,0.28)";
+    sorted.forEach((d, i) => {
+      const y0 = yOf(d.ob + d.sd), y1 = yOf(d.ob - d.sd);
+      ctx.fillRect(xOf(i) - BAND_W / 2, y0, BAND_W, y1 - y0);
+    });
+    // 2. the gap: a thin dotted line from the prediction to the observation
+    ctx.strokeStyle = "rgba(180,86,27,0.9)";
+    ctx.lineWidth   = 1.6;
+    ctx.lineCap     = "round";
+    ctx.setLineDash([0.1, 3.6]);
+    sorted.forEach((d, i) => {
+      ctx.beginPath(); ctx.moveTo(xOf(i), yOf(d.pr)); ctx.lineTo(xOf(i), yOf(d.ob)); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.lineCap     = "butt";
+    // 3. predicted rings, then observed dots on top
+    ctx.lineWidth = 2;
+    sorted.forEach((d, i) => {
+      disc(xOf(i), yOf(d.pr), RING_R);
+      ctx.fillStyle = C_BG; ctx.fill();
+      ctx.strokeStyle = C_PRED; ctx.stroke();
+    });
+    ctx.fillStyle = C_OBS;
+    sorted.forEach((d, i) => { disc(xOf(i), yOf(d.ob), DOT_R); ctx.fill(); });
+  } else {
+    // 1. the prediction is the zero line
+    ctx.strokeStyle = C_PRED;
+    ctx.lineWidth   = 2;
+    ctx.beginPath(); ctx.moveTo(PL, yOf(0)); ctx.lineTo(PL + pw, yOf(0)); ctx.stroke();
+    // 2. SD whiskers with caps
+    ctx.strokeStyle = C_WHISKER;
+    ctx.lineWidth   = 1.5;
+    sorted.forEach((d, i) => {
+      const x = xOf(i), r = d.ob - d.pr;
+      const y0 = yOf(r + d.sd), y1 = yOf(r - d.sd);
+      ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - CAP, y0); ctx.lineTo(x + CAP, y0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - CAP, y1); ctx.lineTo(x + CAP, y1); ctx.stroke();
+    });
+    // 3. observed − predicted dots on top
+    ctx.fillStyle = C_OBS;
+    sorted.forEach((d, i) => { disc(xOf(i), yOf(d.ob - d.pr), DOT_R + 0.4); ctx.fill(); });
+  }
+  ctx.restore();
 }
 
 /* ══════════════════════════════════════════════
@@ -1006,6 +1178,7 @@ fetch("data/g-value-meta-analysis-data.json")
     );
 
     buildFilters();
+    buildChartModes();
     renderCards();
     updateStats();
   })

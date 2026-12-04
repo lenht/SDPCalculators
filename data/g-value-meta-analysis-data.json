@@ -281,13 +281,13 @@
       "pair": "Pb–Brass",
       "pr": 6.670915,
       "ob": 6.668,
-      "sd": 0.01,
+      "sd": 0.003,
       "year": 1971,
       "type": "speculative",
       "scale": "lab",
-      "note": "Speculative composition (Pontikis 1971); SD=0.01, filtered out by the SD-based quick filter by default.",
+      "note": "Speculative composition (Pontikis 1971); reported SD = 0.003, so it stays in the default selection with the SD ≥ 0.01 filter on. (Mercury–brass keeps its reported SD of 0.01.)",
       "pAgr": 0.6363636363636364,
-      "pComp": 0.4610934840420508
+      "pComp": 0.1505691362160654
     },
     {
       "id": 63,
@@ -343,12 +343,12 @@
     },
     {
       "id": 53,
-      "label": "Fixler (2003)",
+      "label": "Fixler (2007)",
       "pair": "Pb–Cs",
       "pr": 6.66977,
       "ob": 6.693,
       "sd": 0.027,
-      "year": 2003,
+      "year": 2007,
       "type": "freefall",
       "scale": "lab",
       "pComp": 0.5325183720375108
@@ -743,12 +743,12 @@
     },
     {
       "id": 105,
-      "label": "Richarz (1888)",
+      "label": "Richarz (1898)",
       "pair": "Pb–Pb",
       "pr": 6.667868,
       "ob": 6.684,
       "sd": 0.011,
-      "year": 1888,
+      "year": 1898,
       "type": "lowacc",
       "scale": "lab",
       "pComp": 0.6651180832670257
@@ -779,12 +779,12 @@
     },
     {
       "id": 108,
-      "label": "G. Burgess (1902)",
+      "label": "G. Burgess (1899)",
       "pair": "Pb–Pb",
       "pr": 6.667868,
       "ob": 6.64,
       "sd": 0.04,
-      "year": 1902,
+      "year": 1899,
       "type": "lowacc",
       "scale": "lab",
       "pComp": 0.4688004893446843
@@ -924,27 +924,15 @@
     },
     {
       "id": 122,
-      "label": "Stacey (1987-A)",
+      "label": "Stacey (1981)",
       "pair": "H₂O–Steel",
       "pr": 6.667903,
-      "ob": 6.712,
-      "sd": 0.037,
-      "year": 1987,
+      "ob": 6.71,
+      "sd": 0.13,
+      "year": 1981,
       "type": "modernlow",
       "scale": "large",
-      "pComp": 0.5476277059179285
-    },
-    {
-      "id": 123,
-      "label": "Stacey (1987-B)",
-      "pair": "H₂O–Steel",
-      "pr": 6.667903,
-      "ob": 6.73,
-      "sd": 0.025,
-      "year": 1987,
-      "type": "modernlow",
-      "scale": "large",
-      "pComp": 0.6462670864898193
+      "pComp": 0.5036808776938552
     },
     {
       "id": 124,
@@ -1072,11 +1060,11 @@
       "pair": "H₂O–Steel",
       "pr": 6.667903,
       "ob": 6.689,
-      "sd": 0.00057,
+      "sd": 0.057,
       "year": 1988,
       "type": "outofrange",
       "scale": "large",
-      "pComp": 1.0
+      "pComp": 0.5088090216228269
     },
     {
       "id": 146,

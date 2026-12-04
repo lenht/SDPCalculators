@@ -88,10 +88,10 @@
       margin-bottom: 8px;
     }
 
-    /* Chart — fixed neutral dark bg, independent of theme formula-box colors */
+    /* Chart — fixed white background (as in the paper), independent of theme formula-box colors */
     .chart-container {
-      background: #1a2535;
-      border: 1px solid #2c3d57;
+      background: #ffffff;
+      border: 1px solid #d5dbe3;
       border-radius: 12px;
       overflow: hidden;
     }
@@ -100,13 +100,27 @@
       align-items: center;
       gap: 12px;
       padding: 8px 13px;
-      border-bottom: 1px solid #2c3d57;
-      color: #9fb3cc;
+      border-bottom: 1px solid #e3e7ec;
+      color: #4a5868;
       font-size: 11px;
       flex-wrap: wrap;
     }
-    .chart-legend { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #c5d2e3; }
-    .chart-legend-line { width: 18px; height: 3px; border-radius: 2px; }
+    .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 11px; color: #2c3a4a; }
+    .chart-key-item { display: inline-flex; align-items: center; gap: 6px; }
+    .key-ring { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #2F6F8F; box-sizing: border-box; }
+    .key-dot { width: 8px; height: 8px; border-radius: 50%; background: #B4561B; }
+    .key-line { width: 2px; height: 12px; margin: 0 4px;
+                background: repeating-linear-gradient(to bottom, rgba(180,86,27,0.9) 0 2px, transparent 2px 4px); }
+    .key-band { width: 8px; height: 12px; background: rgba(180,86,27,0.28); }
+    .key-zero { width: 18px; height: 2px; background: #2F6F8F; }
+    .key-whisker { width: 8px; height: 12px; box-sizing: border-box; border-top: 1.5px solid #7A3510; border-bottom: 1.5px solid #7A3510;
+                   background: linear-gradient(#7A3510, #7A3510) center / 1.5px 100% no-repeat; }
+    .chart-mode { display: inline-flex; margin-left: auto; border: 1px solid #b8c2ce; border-radius: 16px; overflow: hidden; }
+    .mode-btn { background: transparent; color: #2c3a4a; border: 0; padding: 4px 12px; font-size: 11px; cursor: pointer; font-family: inherit; }
+    .mode-btn + .mode-btn { border-left: 1px solid #b8c2ce; }
+    .mode-btn.active { background: #2c3a4a; color: #fff; }
+    .mode-btn:focus-visible { outline: 2px solid #2F6F8F; outline-offset: -2px; }
+    .chart-note { margin: 0; padding: 8px 13px 10px; border-top: 1px solid #e3e7ec; color: #4a5868; font-size: 11px; line-height: 1.5; }
     /* Fixed aspect ratio (not a fixed height): the chart keeps the same
        screenshot-friendly shape at any window width, instead of turning into
        a very wide, flat strip that makes the lines look less steep. */
@@ -502,11 +516,17 @@
                  not as an uninformative pair. Keeping \(T_{XY}\) out of \(T_X\)
                  and \(T_Y\) (rather than also inflating them) keeps the
                  denominator large enough that perfect agreement can never push
-                 \(\tau_b^+\) above 1. This affects exactly two pairs in the
-                 default dataset — De Boer (1987) & Lamporesi (2008) and
-                 Goldblum (1987) & Ritter (1990). (A selection of just the
-                 paper's 19 high-precision measurements contains only the
-                 first pair.)</p>
+                 \(\tau_b^+\) above 1. This affects one pair in the default
+                 selection, namely De Boer (1987) &amp; Lamporesi (2008). When
+                 low-precision values (SD ≥ 0.01) within the normal range
+                 (6.660 – 6.676) are included, an additional tied pair appears,
+                 namely Goldblum (1987) &amp; Ritter (1990).</p>
+              <p><strong>Standard \(\tau_b\) for comparison:</strong> the
+                 dashboard also shows standard \(\tau_b\), with the joint ties
+                 dropped, and its own \(z\)-score and p-value. The p-value
+                 follows the same "next higher \(\tau_a\)" procedure as above,
+                 except that the joint-tied pairs count as ambiguous too
+                 (\(T = T_X + T_Y + T_{XY}\)).</p>
             </div>
 
             <h4>A second, independent check: agreement in value</h4>
@@ -684,14 +704,14 @@
               <div class="chart-container">
                 <div class="chart-header">
                   Predicted vs observed, sorted by predicted value
-                  <div class="chart-legend">
-                    <div class="chart-legend-line" style="background:#3b9ae1;"></div>Predicted
-                  </div>
-                  <div class="chart-legend">
-                    <div class="chart-legend-line" style="background:#f5791f;"></div>Observed
+                  <div class="chart-legend" id="chart-legend"></div>
+                  <div class="chart-mode" role="group" aria-label="Chart view">
+                    <button type="button" class="mode-btn active" id="mode-gap" aria-pressed="true">Gap view</button>
+                    <button type="button" class="mode-btn" id="mode-res" aria-pressed="false">Residual view</button>
                   </div>
                 </div>
                 <canvas id="meta-canvas"></canvas>
+                <p class="chart-note" id="chart-note"></p>
               </div>
             </div>
 
@@ -725,6 +745,18 @@
                 <div class="meta-stat">
                   <div class="meta-stat-label">Ties (pred / obs)</div>
                   <div class="meta-stat-val" id="s-ties">—</div>
+                </div>
+                <div class="meta-stat" style="grid-column: 1 / -1;">
+                  <div class="meta-stat-label">Standard τ-b (joint ties dropped), for comparison</div>
+                  <div class="meta-stat-val" id="s-tau-std" style="font-size:14px;">—</div>
+                </div>
+                <div class="meta-stat">
+                  <div class="meta-stat-label">Average SPD agreement</div>
+                  <div class="meta-stat-val" id="s-avg-spd">—</div>
+                </div>
+                <div class="meta-stat">
+                  <div class="meta-stat-label">Average GR agreement</div>
+                  <div class="meta-stat-val" id="s-avg-gr">—</div>
                 </div>
                 <div class="meta-stat" style="grid-column: 1 / -1;">
                   <div class="meta-stat-label">Observed hierarchy (A = lowest predicted)</div>
