@@ -18,25 +18,27 @@
    ══════════════════════════════════════════════ */
 
 /* ══════════════════════════════════════════════
-   CATEGORIES (type field) — exactly the 12 sections of the Excel file
-   "Data for the G-value meta-analysis calculator.xlsx" and the paper,
-   in the same order:
-     "high"            – high accuracy Cavendish: all values that agree
-                          with each other (the paper's main 19)
-     "speculative"     – test mass composition uncertain or speculative
-     "freefall"        – freefall / atom interferometer (absolute gravimeter)
-     "lowestval"       – lowest value selected (insufficient environmental isolation)
+   CATEGORIES (type field) — the 12 sections of the Excel file
+   "Data for the G-value meta-analysis calculator.xlsx" (version of 08-12-26)
+   and of the paper, in the same order:
+     "high"            – mutually agreeing values from high precision Cavendish
+                          experiments
+     "speculative"     – speculative test mass (Pontikis Pb & Hg)
+     "lowestval"       – lowest value selected (insufficient isolation)
      "conflictingHigh" – conflicting with other high precision values
      "conflictingPub"  – conflicting only with other values from the same publication
-     "conflicting"     – averages of conflicting values from the same experiments
-                          that also conflict with other values in the list
-     "largescale"      – intermediate range (Poynting method)
+     "conflicting"     – values conflicting both externally and internally
+                          ("double conflicting")
+     "largescale"      – Poynting type experiments with large field masses
+                          (several tons), intermediate range gravity
+     "smallfield"      – Poynting type experiments with small field masses
      "homogenized"     – "Averages of missing values": averages of mixed/heterogeneous
                           compositions (Pontikis 1972,
                           and the two 19th-century multi-material trials Reich 1838 & Bailey 1843)
-     "lowacc"          – low precision (historic)
-     "modernlow"       – modern low precision measurements
-     "outofrange"      – small standard deviations but beyond the inclusion range
+     "century19"       – 19th century Cavendish experiments
+     "lowprec20"       – 20th century Cavendish experiments with low precision
+                          but within the normal range
+     "unique"          – experiments with unique designs
    Individual values behind a "conflicting" average (e.g. Luther 1997
    coated / uncoated) are not listed; only the average is.
    Notation for damping disks:
@@ -53,18 +55,18 @@
    let META_DATA = [];
 
 const TYPE_LABELS = {
-  high:            "High accuracy Cavendish",
+  high:            "Mutually agreeing values from high precision Cavendish experiments",
   speculative:     "Speculative test mass (Pontikis Pb & Hg)",
-  freefall:        "Freefall atom interferometer (absolute gravimeter) experiments",
   lowestval:       "Lowest value selected (insufficient isolation)",
   conflictingHigh: "Conflicting with other high precision values",
   conflictingPub:  "Conflicting only with other values from the same publication",
-  conflicting:     "Averages of conflicting values from the same experiments that also conflict with other values in the list",
-  largescale:      "Intermediate range (Poynting method)",
+  conflicting:     "Values conflicting both externally and internally",
+  largescale:      "Poynting type experiments with large field masses (several tons) - intermediate range gravity",
+  smallfield:      "Poynting type experiments with small field masses",
   homogenized:     "Averages of missing values",
-  lowacc:          "Low precision",
-  modernlow:       "Modern low precision measurements",
-  outofrange:      "Small standard deviations but beyond the inclusion range",
+  century19:       "19th century Cavendish experiments",
+  lowprec20:       "20th century Cavendish experiments with low precision but within the normal range",
+  unique:          "Experiments with unique designs",
 };
 
 /* ══════════════════════════════════════════════
@@ -103,21 +105,21 @@ const SCALE_LABELS = {
 };
 
 /* Categories and their order are exactly those of the Excel file
-   "Data for the G-value meta-analysis calculator.xlsx" and the paper.
+   "Data for the G-value meta-analysis calculator.xlsx" (08-12-26) and the paper.
    Titles use the Excel's own wording. */
 const CATEGORIES = [
   { key: "high",            color: "#1a8c5c", title: TYPE_LABELS.high },
   { key: "speculative",     color: "#7a5c9e", title: TYPE_LABELS.speculative },
-  { key: "freefall",        color: "#4c6f95", title: TYPE_LABELS.freefall },
   { key: "lowestval",       color: "#7a7a40", title: TYPE_LABELS.lowestval },
   { key: "conflictingHigh", color: "#a8683c", title: TYPE_LABELS.conflictingHigh },
   { key: "conflictingPub",  color: "#b08a5a", title: TYPE_LABELS.conflictingPub },
   { key: "conflicting",     color: "#8a6040", title: TYPE_LABELS.conflicting },
   { key: "largescale",      color: "#c87a40", title: TYPE_LABELS.largescale },
+  { key: "smallfield",      color: "#d49a62", title: TYPE_LABELS.smallfield },
   { key: "homogenized",     color: "#3f7a8c", title: TYPE_LABELS.homogenized },
-  { key: "lowacc",          color: "#888",    title: TYPE_LABELS.lowacc },
-  { key: "modernlow",       color: "#6f6f6f", title: TYPE_LABELS.modernlow },
-  { key: "outofrange",      color: "#b84040", title: TYPE_LABELS.outofrange },
+  { key: "century19",       color: "#888",    title: TYPE_LABELS.century19 },
+  { key: "lowprec20",       color: "#6f6f6f", title: TYPE_LABELS.lowprec20 },
+  { key: "unique",          color: "#4c6f95", title: TYPE_LABELS.unique },
 ].map(c => ({ ...c, fn: m => m.type === c.key }));
 
 /* ══════════════════════════════════════════════
@@ -171,26 +173,28 @@ function setSpeculativeMode(mode) {
 
 const FILTERS = [
   { key: "bigsd",       label: "SD ≥ 0.01",                        fn: m => m.sd >= 0.01 },
-  { key: "outofrange",  label: "Outside 6.660 – 6.676",            fn: m => m.ob < 6.660 || m.ob > 6.676 },
-  { key: "largescale",  label: "Large-scale / intermediate-range",  fn: m => m.type === "largescale" },
-  { key: "lowacc",      label: "Low precision (historic & modern)", fn: m => m.type === "lowacc" || m.type === "modernlow" },
-  { key: "freefall",    label: "Freefall / interferometer",         fn: m => m.type === "freefall" },
-  { key: "homogenized", label: "Averages of missing values",           fn: m => m.type === "homogenized" },
+  { key: "outofrange",  label: "Outside 6.666 – 6.676",            fn: m => m.ob < 6.666 || m.ob > 6.676 },
+  { key: "largescale",  label: "Poynting, large field masses",      fn: m => m.type === "largescale" },
+  { key: "smallfield",  label: "Poynting, small field masses",      fn: m => m.type === "smallfield" },
+  { key: "lowprec",     label: "Low precision (19th & 20th century)", fn: m => m.type === "century19" || m.type === "lowprec20" },
+  { key: "unique",      label: "Unique designs",                    fn: m => m.type === "unique" },
+  { key: "homogenized", label: "Averages of missing values",        fn: m => m.type === "homogenized" },
   { key: "speculative", label: "Speculative test mass",             fn: m => m.type === "speculative" },
   { key: "lowestval",   label: "Lowest value selected",             fn: m => m.type === "lowestval" },
-  { key: "conflicting", label: "Conflicting value averages",          fn: m => m.type === "conflicting" },
+  { key: "conflicting", label: "Double conflicting values",         fn: m => m.type === "conflicting" },
 ];
 /* ══════════════════════════════════════════════
    STATE
    ══════════════════════════════════════════════ */
 
-// Default: include the high, conflictingHigh, conflictingPub, freefall,
-// speculative and lowestval entries. (The first two conflicting categories
-// were originally part of the high-precision list, so they stay on; only the
-// averages of conflicting values — "conflicting" — are off by default.)
-const DEFAULT_EXCLUDED_TYPES = new Set(["conflicting","largescale","homogenized","lowacc","modernlow","outofrange"]);
+// Default selection (the paper's): every category except the double
+// conflicting values ("conflicting"), the Poynting experiments with large
+// field masses ("largescale", intermediate range gravity) and the averages
+// of missing values ("homogenized"). The SD ≥ 0.01 and "Outside 6.666 –
+// 6.676" filters (below) are then applied on top.
+const DEFAULT_EXCLUDED_TYPES = new Set(["conflicting","largescale","homogenized"]);
 let activeIds;   // initialized once META_DATA loads — see BOOT at bottom
-// Default filters: SD ≥ 0.01 and "Outside 6.660 – 6.676" (as in the paper's default selection).
+// Default filters: SD ≥ 0.01 and "Outside 6.666 – 6.676" (as in the paper's default selection).
 let activeFilters = new Set(["bigsd", "outofrange"]);
 let openDetails   = new Set();
 
@@ -255,8 +259,8 @@ function getActiveData() {
    algebraically. The dashboard's "Concordant" count is this C + Txy.
    This keeps the denominator large enough that perfect agreement can
    never push tau_b+ above 1. In the default selection (SD ≥ 0.01
-   filter on) only one pair is affected: De Boer (1987) & Lamporesi
-   (2008). With the SD filter off, a second pair appears: Goldblum
+   filter on) no pair is affected. With the SD filter off, two joint
+   ties appear: De Boer (1987) & Lamporesi (2008), and Goldblum
    (1987) & Ritter (1990).
 
    Method (from Sky Darmos):
@@ -307,9 +311,9 @@ function kendallTauB(data) {
         // Joint tie (tau-b+, not standard tau-b): counted as concordant
         // (C++ only). Deliberate departure from standard tau-b (which
         // drops joint ties entirely) — see header note above. Applies
-        // to one pair in the default selection: De Boer (1987) &
-        // Lamporesi (2008); with the SD filter off, also Goldblum (1987)
-        // & Ritter (1990).
+        // to no pair in the default selection (SD ≥ 0.01 filter on); with
+        // the SD filter off, to two: De Boer (1987) & Lamporesi (2008),
+        // and Goldblum (1987) & Ritter (1990).
         //
         // NOTE: added to C only — NOT to T1 or T2. Per the exact
         // formula tau = (C-D+Txy) / sqrt((C+D+Tx+Txy)*(C+D+Ty+Txy)),
@@ -484,13 +488,11 @@ function normalUpperTail(z) {
 }
 
 /* ══════════════════════════════════════════════
-   FISHER-COMBINED P-VALUES
-   (agreement in value  +  comparative vs. GR/Newtonian gravity)
+   RANGE-BASED p-VALUES (Fisher) AND COMPARATIVE LIKELIHOOD (product)
    ══════════════════════════════════════════════
 
    Each measurement can carry up to two independent, per-measurement
-   p-values (see big_g_measured_values.md for the full derivation of
-   both):
+   quantities (see big_g_measured_values.md for the derivation):
 
    • `pAgr`  — "range-based" / agreement-in-value p-value. Null
      hypothesis: big-G could be any value ("no-pattern" null). Count
@@ -500,18 +502,24 @@ function normalUpperTail(z) {
      Not every measurement has one — some fall outside the
      6.666–6.676 null range the method is defined over.
 
-   • `pComp` — comparative p-value. Null hypothesis: the predecessor
-     theory (Newtonian/GR gravity, i.e. the CODATA-recommended
-     G = 6.6743 ± 0.00015) rather than "no pattern at all". Computed
-     from the chi-square each theory gets for the same observation,
+   • `pComp` — comparative LIKELIHOOD (not a p-value) of GR against
+     SPD. The predecessor theory is Newtonian/GR gravity, i.e. the
+     CODATA-recommended G = 6.6743 ± 0.00015. Computed from the
+     chi-square each theory gets for the same observation,
      χ² = (G_obs − G_pred)² / (σ_obs² + σ_pred²), the likelihood-ratio
-     improvement I = exp((χ²_GR − χ²_SPD)/2), and p = 1/(1+I). This is
-     available for more measurements than `pAgr`, since it doesn't
-     require the observation to fall inside the 6.666–6.676 range —
-     only that a GR-predicted chi-square can be computed at all.
+     improvement I = exp((χ²_GR − χ²_SPD)/2), and L = 1/(1+I): the
+     probability that the observation came from GR rather than SPD when
+     both are equally likely beforehand. Available for every
+     measurement, inside the 6.666–6.676 range or not.
 
-   Both use the same Fisher combination once you have a set of
-   independent per-measurement p-values:
+   The two are combined differently. The range-based p-values are real
+   p-values, so they are combined with Fisher's method. The comparative
+   likelihoods are not p-values and are not Fisher-combined: independent
+   measurements multiply their likelihood ratios, so the joint value is
+   L_tot = 1 / (1 + Π I_i), computed in jointComparativeLikelihood() from
+   ln I_i directly (a single L_i of exactly 1 or 0 cannot break it).
+
+   Fisher's method, for the range-based p-values:
      χ² = −2 Σ ln(pᵢ),  distributed as chi-square with 2k degrees of
      freedom, k = number of p-values combined.
    Because the degrees of freedom are always even, the survival
@@ -553,6 +561,46 @@ function fisherCombinedP(data, field = "pAgr") {
 /* ══════════════════════════════════════════════
    FORMATTING
    ══════════════════════════════════════════════ */
+
+/* Joint comparative likelihood of GR against SPD for the selected
+   measurements: L_tot = 1 / (1 + Π I_i), with ln I_i =
+   (χ²_GR − χ²_SPD) / 2 and χ² = (G_obs − G_pred)² / (σ_obs² + σ_pred²).
+   Returns { L, k, lnI, log10I }; L is null when nothing is selected. */
+function jointComparativeLikelihood(data) {
+  const k = data.length;
+  if (k === 0) return { L: null, k: 0, lnI: null, log10I: null };
+  let lnI = 0;
+  data.forEach(m => {
+    const chiGR  = (m.ob - GR_VALUE) ** 2 / (m.sd ** 2 + GR_SIGMA_PRED ** 2);
+    const chiSPD = (m.ob - m.pr)     ** 2 / (m.sd ** 2 + SPD_SIGMA_PRED ** 2);
+    lnI += (chiGR - chiSPD) / 2;
+  });
+  // 1/(1+e^x), written so it neither overflows (x large) nor loses the tail
+  const L = lnI > 700 ? Math.exp(-lnI) : 1 / (1 + Math.exp(lnI));
+  return { L, k, lnI, log10I: lnI / Math.LN10 };
+}
+
+/* ΠI (the product of the likelihood ratios) as text: a plain number near 1, otherwise mantissa × power of ten. */
+function formatProductI(j) {
+  if (j.L === null) return "—";
+  const e = j.log10I;
+  if (Math.abs(e) < 3) return Math.exp(j.lnI).toPrecision(3);
+  let ex = Math.floor(e), man = Math.pow(10, e - ex);
+  if (man.toFixed(2) === "10.00") { man = 1; ex += 1; }
+  return `${man.toFixed(2)} × 10${toSuperscript(ex)}`;
+}
+
+/* The odds of the joint likelihood as text (L ≥ 0.5: GR is not beaten). */
+function formatJointOdds(j) {
+  if (j.L === null) return "—";
+  return j.L >= 0.5 ? "no advantage over GR" : formatOdds(j.L);
+}
+
+/* The joint comparative likelihood as one line: its value, the odds and ΠI. */
+function formatJointLikelihood(j) {
+  if (j.L === null) return "—";
+  return `${formatP(j.L)}  ·  odds ${formatJointOdds(j)}  ·  ΠI = ${formatProductI(j)}  ·  n=${j.k}`;
+}
 
 function toSuperscript(n) {
   const map = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻" };
@@ -722,18 +770,13 @@ function updateStats() {
     }
   }
 
-  // Fisher-combined COMPARATIVE p-value — same combination method,
-  // but using each measurement's `pComp` (GR/Newtonian-gravity null
-  // hypothesis) instead of `pAgr` (no-pattern null hypothesis).
-  const fisherComp = fisherCombinedP(data, "pComp");
+  // Joint COMPARATIVE likelihood: independent measurements multiply their
+  // likelihood ratios, L_tot = 1/(1 + Π I_i) (see jointComparativeLikelihood).
+  // Not a p-value, so it is not Fisher-combined.
+  const jointComp = jointComparativeLikelihood(data);
   const elPFisherComp = document.getElementById("s-p-fisher-comp");
   if (elPFisherComp) {
-    if (fisherComp.p !== null) {
-      const countNote = fisherComp.k !== data.length ? `n=${fisherComp.k} of ${data.length} selected` : `n=${fisherComp.k}`;
-      elPFisherComp.textContent = `${formatP(fisherComp.p)}  ·  odds ${formatOdds(fisherComp.p)}  ·  ${countNote}`;
-    } else {
-      elPFisherComp.textContent = "— (no selected measurement has a comparative p-value)";
-    }
+    elPFisherComp.textContent = jointComp.L !== null ? formatJointLikelihood(jointComp) : "— (no measurement selected)";
   }
 
   drawChart(data);
@@ -1127,7 +1170,7 @@ function renderCards() {
           <strong>GR agrees within margins of error:</strong>
             <span class="${withinGR ? "meas-within-yes" : "meas-within-no"}">${withinGR ? "Yes" : "No"}</span><br>
           <strong>Range-based p-value:</strong> ${m.pAgr !== undefined ? formatP(m.pAgr) : "not available (outside 6.666–6.676 null range, or not yet computed)"}<br>
-          <strong>Comparative p-value (vs. GR):</strong> ${m.pComp !== undefined ? formatP(m.pComp) : "not available (not yet computed)"}${m.note ? `<br><strong>Note:</strong> ${m.note}` : ""}
+          <strong>Comparative likelihood (GR vs. SPD):</strong> ${m.pComp !== undefined ? formatP(m.pComp) : "not available (not yet computed)"}${m.note ? `<br><strong>Note:</strong> ${m.note}` : ""}
         </div>`;
 
       // Toggle active on row click (locked speculative entries ignore it —

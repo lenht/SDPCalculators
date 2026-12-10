@@ -233,7 +233,7 @@
     .meas-within-yes { color: #4a7c52; font-weight: 700; }
     .meas-within-no  { color: #a85a3f; font-weight: 700; }
 
-    /* The two Fisher-combined p-values are the actual headline result of
+    /* The Fisher-combined range-based p-value and the joint comparative likelihood are the actual headline result of
        this whole dashboard — promote them out of the flat 8-stat grid
        instead of giving every number equal weight. */
     .meta-stat-headline {
@@ -516,11 +516,7 @@
                  not as an uninformative pair. Keeping \(T_{XY}\) out of \(T_X\)
                  and \(T_Y\) (rather than also inflating them) keeps the
                  denominator large enough that perfect agreement can never push
-                 \(\tau_b^+\) above 1. This affects one pair in the default
-                 selection, namely De Boer (1987) &amp; Lamporesi (2008). When
-                 low-precision values (SD ≥ 0.01) within the normal range
-                 (6.660 – 6.676) are included, an additional tied pair appears,
-                 namely Goldblum (1987) &amp; Ritter (1990).</p>
+                 \(\tau_b^+\) above 1. This affects no pair in the default selection. When the SD ≥ 0.01 filter is turned off, two joint-tied pairs appear: De Boer (1987) &amp; Lamporesi (2008), and Goldblum (1987) &amp; Ritter (1990).</p>
               <p><strong>Standard \(\tau_b\) for comparison:</strong> the
                  dashboard also shows standard \(\tau_b\), with the joint ties
                  dropped, and its own \(z\)-score and p-value. The p-value
@@ -562,9 +558,8 @@
             </p>
 
             <p class="section-note">
-              There are actually two different, independent p-values computed
-              per measurement, and it matters which null hypothesis each one
-              tests against:
+              There are actually two different, independent quantities computed
+              per measurement, and it matters what each one is compared against:
             </p>
 
             <div class="legend-box">
@@ -572,15 +567,16 @@
                  <em>any</em> value at all ("no-pattern" null). It only asks how
                  unusual the observed value is among all possible values in the
                  6.666–6.676 range, independent of any specific rival theory.</p>
-              <p><strong>Comparative p-value</strong> — null hypothesis: the <em>predecessor
-                 theory</em>, i.e. Newtonian/GR gravity, using the CODATA-recommended
-                 value \(G_{\mathrm{GR}} = 6.6743 \pm 0.00015\). This directly asks how much
+              <p><strong>Comparative likelihood</strong> — not a p-value. It weighs SPD against the
+                 <em>predecessor theory</em>, i.e. Newtonian/GR gravity, using the CODATA-recommended
+                 value \(G_{\mathrm{GR}} = 6.6743 \pm 0.00015\). It asks how much
                  more likely the observation is under SPD than under GR, rather than how
-                 unusual it is in the abstract.</p>
+                 unusual it is in the abstract: it is the probability that the observation
+                 came from GR rather than SPD if the two were equally likely beforehand.</p>
             </div>
 
             <p class="section-note">
-              The comparative p-value is obtained by computing a chi-square value for
+              The comparative likelihood is obtained by computing a chi-square value for
               each theory's prediction against the same observation, where
               \(\sigma_{\mathrm{pred,\,theory}}\) is the uncertainty of that
               theory's predicted value. For SPD it is always
@@ -596,31 +592,26 @@
 
             <p class="section-note">
               then converting the difference between the two chi-square values into a
-              likelihood-ratio "improvement" \(I\), and from that into a p-value:
+              likelihood ratio, the "improvement" \(I\) of SPD over GR, and from that into the comparative likelihood \(L\):
             </p>
 
             <div class="formula-box small-formula mj">
               \[
-                I = \exp\!\left(\frac{\chi^2_{\mathrm{GR}} - \chi^2_{\mathrm{SPD}}}{2}\right), \qquad p_{\mathrm{comp}} = \frac{1}{1+I}
+                I = \exp\!\left(\frac{\chi^2_{\mathrm{GR}} - \chi^2_{\mathrm{SPD}}}{2}\right), \qquad L = \frac{1}{1+I}
               \]
             </div>
 
             <p class="section-note">
-              Because the comparative method only needs a GR-side chi-square rather
-              than the observation falling inside the 6.666–6.676 range, it is
-              available for a much wider set of measurements than the
-              range-based p-value — not just freefall/interferometer measurements
-              with observed values far outside that range, but also the
-              low-precision historic and modern measurements (Cavendish 1798
-              through Baldi 2001, plus the small-SD-but-out-of-range group).
-              Almost all of these never qualified for a range-based p-value at
-              all; the only exceptions are Heyl (1926) and Rose (1969), whose
-              observed values do fall inside the 6.666–6.676 range. Range-based p-values tend to sit closer to
+              Because the comparative likelihood only needs a GR-side chi-square rather
+              than the observation falling inside the 6.666–6.676 range, it exists for
+              every measurement, including the low-precision 19th and 20th century
+              experiments and values outside that range, which have no range-based
+              p-value. Range-based p-values tend to sit closer to
               the middle of the 0–1 interval, since they don't depend on standard
-              deviations at all; comparative p-values can swing to much more
+              deviations at all; comparative likelihoods can swing to much more
               extreme values (very close to 0 or to 1) when one theory's
-              predicted uncertainty is far tighter than the other's.
-            </p>
+              predicted uncertainty is far tighter than the other's. \(L = 0.5\)
+              means the measurement does not distinguish the two theories.</p>
 
             <h4>Agreement within margins of error</h4>
 
@@ -655,10 +646,10 @@
               on either side of 1, so SPD agrees within margins of error.
             </p>
 
-            <h4>Combining p-values with Fisher's method</h4>
+            <h4>Combining the measurements</h4>
 
             <p class="section-note">
-              Both kinds of per-measurement p-values are combined the same way, with
+              The range-based p-values are real p-values, so they are combined with
               Fisher's method, across whichever selected measurements carry one:
             </p>
 
@@ -685,10 +676,24 @@
             </div>
 
             <p class="section-note" style="margin-bottom:0;">
-              The combined results appear in the dashboard below, next to the
-              rank-correlation statistics, as two further p-values: one
-              range-based, one comparative against GR.
+              The comparative likelihoods are not p-values, so they are not combined
+              with Fisher's method. Independent measurements multiply their likelihood
+              ratios, so the joint comparative likelihood of GR against SPD is:
             </p>
+
+            <div class="formula-box small-formula mj">
+              \[
+                L_{\mathrm{tot}} = \frac{1}{1 + \prod_{i=1}^{n} I_i}, \qquad
+                \ln I_i = \frac{\chi^2_{\mathrm{GR},i} - \chi^2_{\mathrm{SPD},i}}{2}
+              \]
+            </div>
+
+            <p class="section-note" style="margin-bottom:0;">
+              The dashboard below shows both results next to the rank-correlation
+              statistics: the Fisher-combined range-based p-value, and the joint
+              comparative likelihood \(L_{\mathrm{tot}}\) with its odds and the
+              product \(\prod I_i\). A \(\prod I_i\) below 1 means the selected
+              measurements together favour GR, and the dashboard then shows no advantage for SPD.</p>
 
           </div>
         </details>
@@ -767,7 +772,7 @@
                   <div class="meta-stat-val" id="s-p-fisher" style="font-size:14px;">—</div>
                 </div>
                 <div class="meta-stat meta-stat-headline" style="grid-column: 1 / -1;">
-                  <div class="meta-stat-label">Fisher-combined p (comparative, vs. GR/Newtonian gravity)</div>
+                  <div class="meta-stat-label">Joint comparative likelihood (GR vs. SPD): L = 1/(1+ΠI)</div>
                   <div class="meta-stat-val" id="s-p-fisher-comp" style="font-size:14px;">—</div>
                 </div>
               </div>
