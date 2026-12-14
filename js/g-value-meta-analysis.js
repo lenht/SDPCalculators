@@ -602,6 +602,10 @@ function formatJointLikelihood(j) {
   return `${formatP(j.L)}  ·  odds ${formatJointOdds(j)}  ·  ΠI = ${formatProductI(j)}  ·  n=${j.k}`;
 }
 
+/* Observed value as text: rows with an "obDec" field keep their trailing zero(s), e.g. 6.67260
+   (a JSON number cannot carry them). */
+function formatObserved(m) { return m.obDec ? m.ob.toFixed(m.obDec) : String(m.ob); }
+
 function toSuperscript(n) {
   const map = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","-":"⁻" };
   return String(n).split("").map(c => map[c] || c).join("");
@@ -1162,7 +1166,7 @@ function renderCards() {
         <div class="meas-detail${detOpen ? " open" : ""}">
           <strong>Material pair:</strong> ${m.pair}<br>
           <strong>SPD predicted:</strong> ${m.pr.toFixed(6)}<br>
-          <strong>Observed:</strong> ${m.ob} ± ${m.sd}<br>
+          <strong>Observed:</strong> ${formatObserved(m)} ± ${m.sd}<br>
           <strong>SPD accuracy:</strong> ${acc}%<br>
           <strong>Setup:</strong> ${SCALE_LABELS[m.scale] || m.scale}<br>
           <strong>SPD agrees within margins of error:</strong>
